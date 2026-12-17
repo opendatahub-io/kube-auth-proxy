@@ -66,7 +66,7 @@ func (c *cfbCipher) Encrypt(value []byte) ([]byte, error) {
 		return nil, fmt.Errorf("failed to create initialization vector %s", err)
 	}
 
-	stream := cipher.NewCFBEncrypter(c.Block, iv) //nolint:staticcheck
+	stream := cipher.NewCFBEncrypter(c.Block, iv) //nolint:staticcheck,gosec // G407: iv from crypto/rand, not hardcoded
 	stream.XORKeyStream(ciphertext[aes.BlockSize:], value)
 	return ciphertext, nil
 }

@@ -187,7 +187,7 @@ func setupTLSConfig(opts options.RedisStoreOptions, opt *redis.Options) error {
 			opt.TLSConfig = &tls.Config{}
 		}
 
-		opt.TLSConfig.InsecureSkipVerify = true
+		opt.TLSConfig.InsecureSkipVerify = true //nolint:gosec // G402: intentional when opts.InsecureSkipTLSVerify is set
 	}
 
 	if opts.CAPath != "" {

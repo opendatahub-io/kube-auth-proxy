@@ -7,14 +7,14 @@ on:
 jobs:
   fips-compliance:
     runs-on: ubuntu-latest
-    
+
     steps:
     - name: Checkout code
       uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5 # v4.3.1
-      
+
     - name: Set up Docker Buildx
       uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
-      
+
     - name: Build FIPS-compliant image
       run: |
         docker build -f Dockerfile.redhat \
@@ -22,29 +22,39 @@ jobs:
           --build-arg VERSION=test \
           --build-arg BUILDPLATFORM=linux/amd64 \
           .
-    
+
     - name: Setup Go for check-payload
       uses: actions/setup-go@40f1582b2485089dde7abd97c1529aa768e1baff # v5.6.0
       with:
-        go-version: '1.21'
-    
+        go-version-file: go.mod
+
     - name: Clone and build check-payload tool
       run: |
         git clone https://github.com/openshift/check-payload.git /tmp/check-payload
         cd /tmp/check-payload
         make
-    
+
     - name: Extract container filesystem for scanning
+      shell: bash
       run: |
-        mkdir -p /tmp/container-fs
-        docker create --name temp-fips-container kube-auth-proxy:fips-test
-        docker export temp-fips-container | tar -x -C /tmp/container-fs
-        docker rm temp-fips-container
-    
+        container=$(docker create kube-auth-proxy:fips-test)
+        trap 'docker rm "$container" >/dev/null' EXIT
+        root="$RUNNER_TEMP/container-fs"
+        mkdir "$root"
+        docker export "$container" | tar -xf - -C "$root"
+        test -x "$root/bin/kube-auth-proxy"
+
     - name: Run FIPS compliance check
+      shell: bash
       run: |
-        /tmp/check-payload/check-payload scan local --path /tmp/container-fs
-    
+        # Use UBI 10's rpm to resolve package ownership in the exported image.
+        docker run --rm \
+          -v "$RUNNER_TEMP/container-fs:/scanroot:ro" \
+          -v /tmp/check-payload/check-payload:/usr/local/bin/check-payload:ro \
+          --entrypoint /usr/local/bin/check-payload \
+          registry.access.redhat.com/ubi10/ubi-minimal:10.3 \
+          scan local --path /scanroot
+
     - name: Upload build artifacts on failure
       if: failure()
       uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
