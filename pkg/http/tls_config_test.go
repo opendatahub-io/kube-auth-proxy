@@ -99,8 +99,9 @@ func TestNewServerAppliesMinVersionToTLSListener(t *testing.T) {
 	}
 
 	// The configured minimum is honored exactly, including TLS 1.0 for the
-	// Old cluster profile: Go 1.22+ defaults the server minimum to TLS 1.2
-	// only when tls.Config.MinVersion is unset.
+	// OpenShift "Old" TLS security profile (matching kube-rbac-proxy):
+	// Go 1.22+ defaults the server minimum to TLS 1.2 only when
+	// tls.Config.MinVersion is unset.
 	createdServer, err := NewServer(Opts{
 		SecureBindAddress: "127.0.0.1:0",
 		TLS: &options.TLS{

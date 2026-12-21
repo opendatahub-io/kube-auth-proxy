@@ -107,7 +107,11 @@ func (s *server) setupListener(opts Opts) error {
 }
 
 // Accepted flag values for the minimum TLS version: the Go version names
-// used by kube-rbac-proxy and the short-form names.
+// used by kube-rbac-proxy and the short-form names. TLS 1.0 and 1.1 remain
+// accepted as configurable minimums for consumers on clusters using the
+// OpenShift "Old" TLS security profile, matching kube-rbac-proxy (which
+// delegates to k8s.io/component-base TLSVersion, accepting all four
+// versions); TLS 1.2 is the default and the compliance-recommended floor.
 const (
 	goTLSVersion10    = "VersionTLS10"
 	goTLSVersion11    = "VersionTLS11"
@@ -122,7 +126,7 @@ const (
 // tlsVersion maps a minimum TLS version flag value to its crypto/tls value.
 // Accepts the Go version names used by kube-rbac-proxy (VersionTLS10 through
 // VersionTLS13) and the short-form names, so a configured minimum of TLS 1.0
-// or 1.1 can be honored exactly.
+// or 1.1 can be honored exactly. The default floor is TLS 1.2.
 func tlsVersion(versionName string) (uint16, error) {
 	versions := map[string]uint16{
 		goTLSVersion10:    tls.VersionTLS10,

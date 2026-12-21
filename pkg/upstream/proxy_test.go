@@ -2,10 +2,14 @@ package upstream
 
 import (
 	"crypto"
+	"crypto/tls"
 	"encoding/json"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"net/http/httputil"
+	"net/url"
+	"testing"
 
 	. "github.com/onsi/ginkgo/v2"
 	. "github.com/onsi/gomega"
@@ -453,3 +457,50 @@ var _ = Describe("Proxy Suite", func() {
 		)
 	})
 })
+
+// TestNewReverseProxyNilTLSClientConfig verifies the proxy constructors do
+// not panic when the cloned default transport has a nil TLSClientConfig,
+// which happens when HTTP/2 setup is skipped (GODEBUG=http2client=0 or a
+// nethttpomithttp2 build). The constructors must initialize the config so
+// the explicit TLS floor can be applied even for plain HTTP upstreams.
+func TestNewReverseProxyNilTLSClientConfig(t *testing.T) {
+	saved := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = saved })
+
+	// A transport whose TLSClientConfig is nil, as produced by Clone() when
+	// the http2 bundle is not wired up.
+	base := http.DefaultTransport.(*http.Transport).Clone()
+	base.TLSClientConfig = nil
+	http.DefaultTransport = base
+
+	target, err := url.Parse("http://upstream.example.com")
+	if err != nil {
+		t.Fatalf("parse target: %v", err)
+	}
+	// Must not panic; the constructor initializes the nil TLSClientConfig
+	// before applying the TLS floor.
+	proxy := newReverseProxy(target, options.Upstream{}, nil)
+	transport := proxy.(*httputil.ReverseProxy).Transport.(*http.Transport)
+	if transport.TLSClientConfig == nil || transport.TLSClientConfig.MinVersion != tls.VersionTLS12 {
+		t.Errorf("TLSClientConfig not initialized with the TLS 1.2 floor: %+v", transport.TLSClientConfig)
+	}
+}
+
+func TestNewWebSocketReverseProxyNilTLSClientConfig(t *testing.T) {
+	saved := http.DefaultTransport
+	t.Cleanup(func() { http.DefaultTransport = saved })
+
+	base := http.DefaultTransport.(*http.Transport).Clone()
+	base.TLSClientConfig = nil
+	http.DefaultTransport = base
+
+	target, err := url.Parse("http://upstream.example.com")
+	if err != nil {
+		t.Fatalf("parse target: %v", err)
+	}
+	wsProxy := newWebSocketReverseProxy(target, false)
+	transport := wsProxy.(*httputil.ReverseProxy).Transport.(*http.Transport)
+	if transport.TLSClientConfig == nil || transport.TLSClientConfig.MinVersion != tls.VersionTLS12 {
+		t.Errorf("TLSClientConfig not initialized with the TLS 1.2 floor: %+v", transport.TLSClientConfig)
+	}
+}

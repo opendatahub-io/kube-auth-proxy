@@ -184,7 +184,9 @@ func setupTLSConfig(opts options.RedisStoreOptions, opt *redis.Options) error {
 	if opts.InsecureSkipTLSVerify {
 		if opt.TLSConfig == nil {
 			/* #nosec */
-			opt.TLSConfig = &tls.Config{}
+			opt.TLSConfig = &tls.Config{
+				MinVersion: tls.VersionTLS12,
+			}
 		}
 
 		opt.TLSConfig.InsecureSkipVerify = true //nolint:gosec // G402: intentional when opts.InsecureSkipTLSVerify is set
@@ -210,7 +212,9 @@ func setupTLSConfig(opts options.RedisStoreOptions, opt *redis.Options) error {
 
 		if opt.TLSConfig == nil {
 			/* #nosec */
-			opt.TLSConfig = &tls.Config{}
+			opt.TLSConfig = &tls.Config{
+				MinVersion: tls.VersionTLS12,
+			}
 		}
 
 		opt.TLSConfig.RootCAs = rootCAs
