@@ -8,7 +8,7 @@ ARG VERSION
 # For FIPS builds with CGO, we must build on the native target platform
 # because cross-compilation with CGO requires cross-compiler toolchains
 # which are not readily available in the UBI base images.
-FROM --platform=${TARGETPLATFORM} registry.access.redhat.com/ubi10/go-toolset:1.27 AS builder
+FROM --platform=${TARGETPLATFORM} registry.access.redhat.com/ubi10/go-toolset:1.27@sha256:8c20dd970c1cfe82482b4ff29519a322a43739ef06d533ea5ceb11a6eb2b9cbe AS builder
 
 # Switch to root for build permissions
 USER root
@@ -52,7 +52,7 @@ RUN case ${TARGETPLATFORM} in \
     touch jwt_signing_key.pem
 
 # Copy binary to FIPS-compliant runtime image
-FROM --platform=${TARGETPLATFORM} registry.access.redhat.com/ubi10/ubi-minimal:10.3
+FROM --platform=${TARGETPLATFORM} registry.access.redhat.com/ubi10/ubi-minimal:10.3@sha256:e4afdd8e55559329964e4935c83bfe0dafe65dd3ece550c4e5f531127b6c31ae
 # Reload version
 ARG VERSION
 
