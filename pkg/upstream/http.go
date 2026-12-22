@@ -2,6 +2,7 @@ package upstream
 
 import (
 	"context"
+	"crypto/tls"
 	"net"
 	"net/http"
 	"net/http/httputil"
@@ -127,6 +128,12 @@ func newReverseProxy(target *url.URL, upstream options.Upstream, errorHandler Pr
 
 	// Inherit default transport options from Go's stdlib
 	transport := http.DefaultTransport.(*http.Transport).Clone()
+	if transport.TLSClientConfig == nil {
+		// Clone() leaves TLSClientConfig nil when HTTP/2 setup is skipped
+		// (GODEBUG=http2client=0, nethttpomithttp2 build); initialize it so
+		// the TLS floor below can be set even for plain HTTP upstreams.
+		transport.TLSClientConfig = &tls.Config{}
+	}
 
 	if target.Scheme == "unix" {
 		transport.DialContext = func(ctx context.Context, _, _ string) (net.Conn, error) {
@@ -153,6 +160,10 @@ func newReverseProxy(target *url.URL, upstream options.Upstream, errorHandler Pr
 	if upstream.InsecureSkipTLSVerify {
 		transport.TLSClientConfig.InsecureSkipVerify = true
 	}
+	// Enforce the same TLS floor on the outbound connection as the server
+	// side: TLS 1.2 minimum, explicitly, rather than relying on the Go
+	// default.
+	transport.TLSClientConfig.MinVersion = tls.VersionTLS12
 
 	overrideHost := upstream.PassHostHeader != nil && !*upstream.PassHostHeader
 	proxy.Rewrite = func(r *httputil.ProxyRequest) {
@@ -188,11 +199,17 @@ func newWebSocketReverseProxy(u *url.URL, skipTLSVerify bool) http.Handler {
 
 	// Inherit default transport options from Go's stdlib
 	transport := http.DefaultTransport.(*http.Transport).Clone()
+	if transport.TLSClientConfig == nil {
+		// See newReverseProxy: Clone() can leave TLSClientConfig nil when
+		// HTTP/2 setup is skipped.
+		transport.TLSClientConfig = &tls.Config{}
+	}
 
 	/* #nosec G402 */
 	if skipTLSVerify {
 		transport.TLSClientConfig.InsecureSkipVerify = true
 	}
+	transport.TLSClientConfig.MinVersion = tls.VersionTLS12
 
 	// Apply the customized transport to our proxy before returning it
 	wsProxy.Transport = transport
